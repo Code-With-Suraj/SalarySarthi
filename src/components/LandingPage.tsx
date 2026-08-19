@@ -17,7 +17,7 @@ interface LandingPageProps {
 export default function LandingPage({ onStartDemo }: LandingPageProps) {
   // Calculator state
   const [employeeCount, setEmployeeCount] = useState<number>(35);
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('yearly');
+  const [calcBilling, setCalcBilling] = useState<'monthly' | 'yearly' | 'lifetime'>('yearly');
 
   // Interactive booking modal state
   const [showBookingModal, setShowBookingModal] = useState(false);
@@ -34,14 +34,22 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
   // Interactive checkout modal state
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<{name: string, price: number, cycle: string} | null>(null);
-  const [addOnSetup, setAddOnSetup] = useState<'none' | 'basic' | 'standard' | 'premium'>('standard');
+  const [addOnSetup, setAddOnSetup] = useState<'none' | 'basic' | 'standard' | 'premium'>('none');
   const [checkoutComplete, setCheckoutComplete] = useState(false);
 
   // Dynamic calculations for pricing slider
-  // Traditional SaaS charges ~150 INR per employee per month
-  const traditionalCost = employeeCount * 125;
-  const sarthiCost = billingCycle === 'monthly' ? 1999 : Math.round(19999 / 12);
-  const monthlySavings = Math.max(0, traditionalCost - sarthiCost);
+  // Traditional SaaS charges ~125 INR per employee per month
+  const traditionalCostMonthly = employeeCount * 125;
+  const traditionalCostYearly = traditionalCostMonthly * 12;
+  const traditionalCost3Year = traditionalCostYearly * 3;
+  const sarthiCostMonthly = 1199;
+  const sarthiCostYearly = 10999;
+  const sarthiCostLifetime = 24999;
+  const effectiveMonthlyYearly = Math.round(10999 / 12); // ~916/mo
+  
+  const monthlySavings = Math.max(0, traditionalCostMonthly - (calcBilling === 'monthly' ? sarthiCostMonthly : effectiveMonthlyYearly));
+  const annualSavings = Math.max(0, traditionalCostYearly - (calcBilling === 'monthly' ? sarthiCostMonthly * 12 : sarthiCostYearly));
+  const lifetimeSavings3Year = Math.max(0, traditionalCost3Year - sarthiCostLifetime);
 
   const handleBookDemo = (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,22 +66,31 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
 
   const openCheckout = (planName: string, price: number, cycle: string) => {
     setSelectedPlan({ name: planName, price, cycle });
-    if (planName === 'Yearly Plan') {
-      setAddOnSetup('standard');
-    } else if (planName === 'Lifetime Business License') {
+    if (planName.includes('Lifetime')) {
       setAddOnSetup('premium');
+    } else if (planName === 'Yearly Plan') {
+      setAddOnSetup('standard');
     } else {
-      setAddOnSetup('basic');
+      setAddOnSetup('none');
     }
     setCheckoutComplete(false);
     setShowCheckoutModal(true);
   };
 
   const getAddOnPrice = () => {
-    if (addOnSetup === 'basic') return 2999;
-    if (addOnSetup === 'standard') return 4999;
-    if (addOnSetup === 'premium') return 7999;
-    return 0;
+    if (!selectedPlan) return 0;
+    if (selectedPlan.name.includes('Lifetime')) {
+      return 0; // all setup is 100% free with Lifetime
+    }
+    if (selectedPlan.name === 'Yearly Plan') {
+      if (addOnSetup === 'premium') return 3999;
+      return 0; // standard and basic are free
+    } else {
+      if (addOnSetup === 'basic') return 2999;
+      if (addOnSetup === 'standard') return 4999;
+      if (addOnSetup === 'premium') return 7999;
+      return 0;
+    }
   };
 
   return (
@@ -99,7 +116,7 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-secondary"></span>
               </span>
-              <span>Designed for Indian SMBs with 2–500 employees</span>
+              <span>Designed for Indian SMBs with 2–200 employees</span>
             </div>
 
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold text-primary leading-tight tracking-tight">
@@ -360,11 +377,11 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
         <div className="max-w-7xl mx-auto px-6 grid md:grid-cols-2 gap-12 items-center">
           <div className="space-y-6">
             <div className="inline-block bg-secondary text-white text-xs px-2.5 py-1 rounded font-bold uppercase tracking-wider">
-              Traditional ERP vs SalarySarthi
+              Traditional SaaS vs SalarySarthi
             </div>
             <h2 className="text-3xl md:text-4xl font-extrabold">Stop Paying Per Employee!</h2>
             <p className="text-slate-300 text-sm md:text-base leading-relaxed">
-              Traditional payroll software penalizes your growth by charging you an expensive rate per employee (often ₹100–₹180/mo per head). With SalarySarthi, you pay one flat rate—regardless of how many employees you manage. Slide to compute your savings!
+              Traditional payroll software charges you ₹100–₹180/mo per employee, making your software bill grow every time you hire. With SalarySarthi, you pay one flat rate regardless of headcount (2–200 staff). Slide to calculate your instant savings!
             </p>
 
             <div className="space-y-4 pt-4 bg-white/5 p-6 rounded-2xl border border-white/10">
@@ -377,51 +394,105 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
               <input 
                 type="range" 
                 min="5" 
-                max="300" 
+                max="200" 
                 value={employeeCount} 
                 onChange={(e) => setEmployeeCount(Number(e.target.value))}
                 className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-secondary"
               />
               <div className="flex justify-between text-xs text-slate-400">
                 <span>5 employees</span>
-                <span>150</span>
-                <span>300+ employees</span>
+                <span>100</span>
+                <span>200 employees</span>
+              </div>
+
+              {/* Billing Cycle Toggle */}
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-white/10">
+                <span className="text-xs text-slate-300 font-medium">Compare Plan:</span>
+                <div className="inline-flex bg-slate-800/80 p-1 rounded-lg border border-white/10 text-xs">
+                  <button 
+                    onClick={() => setCalcBilling('monthly')}
+                    className={`px-3 py-1 rounded-md font-semibold transition-all ${calcBilling === 'monthly' ? 'bg-secondary text-white shadow' : 'text-slate-400 hover:text-white'}`}
+                  >
+                    Monthly (₹1,199)
+                  </button>
+                  <button 
+                    onClick={() => setCalcBilling('yearly')}
+                    className={`px-3 py-1 rounded-md font-semibold transition-all ${calcBilling === 'yearly' ? 'bg-secondary text-white shadow' : 'text-slate-400 hover:text-white'}`}
+                  >
+                    Yearly (₹10,999)
+                  </button>
+                  <button 
+                    onClick={() => setCalcBilling('lifetime')}
+                    className={`px-3 py-1 rounded-md font-semibold transition-all ${calcBilling === 'lifetime' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-amber-400 hover:text-white'}`}
+                  >
+                    Lifetime (₹24,999)
+                  </button>
+                </div>
               </div>
             </div>
           </div>
 
           <div className="bg-white text-slate-800 p-8 rounded-2xl shadow-xl space-y-6 relative border border-slate-100">
             <div className="absolute top-4 right-4 bg-secondary/15 text-secondary text-[10px] font-extrabold px-2 py-1 rounded flex items-center gap-1">
-              <Zap className="h-3 w-3" /> NO PER-EMPLOYEE LIMITS
+              <Zap className="h-3 w-3" /> NO PER-HEAD PENALTIES
             </div>
             
-            <h4 className="text-slate-500 text-xs font-bold uppercase tracking-widest">Monthly Cost Comparison</h4>
+            <h4 className="text-slate-500 text-xs font-bold uppercase tracking-widest">
+              Cost Breakdown for {employeeCount} Employees ({calcBilling === 'lifetime' ? '3-Year Horizon' : calcBilling === 'yearly' ? 'Annual Basis' : 'Monthly Basis'})
+            </h4>
             
             <div className="space-y-4">
               <div className="flex justify-between items-center p-3.5 rounded-xl bg-rose-50 border border-rose-100 text-slate-700">
                 <div>
                   <p className="text-xs text-slate-500 font-medium">Traditional Per-Head Payroll</p>
-                  <p className="text-xs text-slate-400 italic">Charged at ₹125 / employee / month</p>
+                  <p className="text-xs text-slate-400 italic">
+                    ₹125 × {employeeCount} emp {calcBilling === 'lifetime' ? '× 36 months' : calcBilling === 'yearly' ? '× 12 months' : '/ month'}
+                  </p>
                 </div>
-                <p className="text-lg font-bold text-rose-600 font-mono">₹{traditionalCost.toLocaleString('en-IN')}/mo</p>
+                <div className="text-right">
+                  <p className="text-lg font-bold text-rose-600 font-mono">
+                    ₹{(calcBilling === 'lifetime' ? traditionalCost3Year : calcBilling === 'yearly' ? traditionalCostYearly : traditionalCostMonthly).toLocaleString('en-IN')}
+                    <span className="text-xs text-slate-500 font-normal"> / {calcBilling === 'lifetime' ? '3 yrs' : calcBilling === 'yearly' ? 'year' : 'month'}</span>
+                  </p>
+                </div>
               </div>
 
               <div className="flex justify-between items-center p-4 rounded-xl bg-emerald-50 border border-secondary/20 text-slate-800">
                 <div>
-                  <p className="text-xs text-slate-500 font-bold">SalarySarthi Flat-Rate Plan</p>
-                  <p className="text-xs text-secondary font-semibold">No Per-Employee Charges</p>
+                  <p className="text-xs text-slate-500 font-bold">
+                    SalarySarthi Flat Rate ({calcBilling === 'lifetime' ? 'Lifetime Pass' : calcBilling === 'yearly' ? 'Yearly' : 'Monthly'})
+                  </p>
+                  <p className="text-xs text-secondary font-semibold">Unlimited employees (up to 200) included</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-xl font-black text-secondary font-mono">₹{sarthiCost.toLocaleString('en-IN')}/mo</p>
-                  <p className="text-[10px] text-slate-400">Effective rate on Yearly billing</p>
+                  <p className="text-xl font-black text-secondary font-mono">
+                    ₹{(calcBilling === 'lifetime' ? sarthiCostLifetime : calcBilling === 'yearly' ? sarthiCostYearly : sarthiCostMonthly).toLocaleString('en-IN')}
+                    <span className="text-xs text-slate-500 font-normal"> / {calcBilling === 'lifetime' ? 'one-time' : calcBilling === 'yearly' ? 'yr' : 'mo'}</span>
+                  </p>
+                  {calcBilling === 'yearly' && (
+                    <p className="text-[10px] text-emerald-700 font-semibold">~₹916/mo effective (Save 24%)</p>
+                  )}
+                  {calcBilling === 'lifetime' && (
+                    <p className="text-[10px] text-amber-700 font-bold">Zero recurring fees forever</p>
+                  )}
                 </div>
               </div>
             </div>
 
             <div className="border-t border-slate-100 pt-5 text-center">
-              <p className="text-xs text-slate-500 uppercase font-semibold">Your Estimated Savings</p>
-              <p className="text-3xl font-black text-secondary font-mono mt-1">₹{(monthlySavings * 12).toLocaleString('en-IN')} <span className="text-xs text-slate-400 font-normal">/ year</span></p>
-              <p className="text-xs text-slate-400 italic mt-1">That's enough to pay for your next company team lunch!</p>
+              <p className="text-xs text-slate-500 uppercase font-semibold">
+                {calcBilling === 'lifetime' ? 'Your 3-Year Savings with Lifetime Pass' : `Your Annual Savings with SalarySarthi ${calcBilling === 'yearly' ? 'Yearly Plan' : 'Monthly Plan'}`}
+              </p>
+              <p className="text-3xl font-black text-secondary font-mono mt-1">
+                ₹{(calcBilling === 'lifetime' ? lifetimeSavings3Year : annualSavings).toLocaleString('en-IN')}
+              </p>
+              <p className="text-xs text-slate-500 font-medium mt-1">
+                {calcBilling === 'lifetime' ? (
+                  <span>Break-even in just <strong className="text-emerald-600 font-bold">~2.2 years</strong>, then 100% free software forever!</span>
+                ) : (
+                  <span>Save <strong className="text-emerald-600">₹{monthlySavings.toLocaleString('en-IN')}/month</strong> straight to your bottom line!</span>
+                )}
+              </p>
             </div>
 
             <button 
@@ -437,11 +508,11 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
 
       {/* Trust Badges Near Pricing */}
       <div className="py-6 bg-[#eff4ff] border-y border-[#d3e4fe] flex flex-wrap justify-center items-center gap-x-8 gap-y-3 px-6 text-xs text-primary font-bold">
-        <span className="flex items-center gap-1.5"><Award className="h-4 w-4 text-secondary" /> Made for Indian SMBs</span>
+        <span className="flex items-center gap-1.5"><Award className="h-4 w-4 text-secondary" /> Designed for Indian SMBs (2–200 staff)</span>
         <span className="hidden sm:inline text-slate-300">|</span>
-        <span className="flex items-center gap-1.5"><Users className="h-4 w-4 text-secondary" /> No Per Employee Charges</span>
+        <span className="flex items-center gap-1.5"><Users className="h-4 w-4 text-secondary" /> No Per-Employee Charges</span>
         <span className="hidden sm:inline text-slate-300">|</span>
-        <span className="flex items-center gap-1.5"><Shield className="h-4 w-4 text-secondary" /> Unlimited Employees included</span>
+        <span className="flex items-center gap-1.5"><Shield className="h-4 w-4 text-secondary" /> Statutory PF & ESI Ready</span>
         <span className="hidden sm:inline text-slate-300">|</span>
         <span className="flex items-center gap-1.5"><RefreshCw className="h-4 w-4 text-secondary" /> 30-Day Money-Back Guarantee</span>
       </div>
@@ -449,123 +520,210 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
       {/* Pricing Section */}
       <section className="py-24 bg-white" id="pricing">
         <div className="max-w-7xl mx-auto px-6 text-center mb-16 space-y-3">
-          <h2 className="text-xs font-extrabold text-secondary uppercase tracking-widest">Pricing</h2>
-          <p className="text-3xl md:text-4xl font-extrabold text-primary">Choose the Perfect Plan for Your Team</p>
+          <h2 className="text-xs font-extrabold text-secondary uppercase tracking-widest">Transparent Pricing</h2>
+          <p className="text-3xl md:text-4xl font-extrabold text-primary">Simple Flat-Rate Pricing for Growing SMBs</p>
           <p className="text-slate-500 max-w-xl mx-auto text-sm md:text-base">
-            No hidden setup fees, no complex per-employee pricing calculations. Transparent flat pricing.
+            No per-employee price penalties. Choose monthly flexibility, high-value yearly billing, or permanent lifetime ownership.
           </p>
         </div>
 
-        <div className="max-w-7xl mx-auto px-6 grid md:grid-cols-3 gap-8 items-stretch">
+        <div className="max-w-7xl mx-auto px-6 grid md:grid-cols-2 lg:grid-cols-3 gap-8 items-stretch">
           
-          {/* Monthly Plan */}
-          <div className="bg-white border border-slate-200 p-8 rounded-2xl flex flex-col justify-between hover:border-primary/40 transition-all shadow-sm">
-            <div className="space-y-4">
-              <div className="flex justify-between items-start">
-                <div>
-                  <span className="inline-block text-[10px] bg-slate-100 text-slate-600 font-extrabold px-2 py-0.5 rounded uppercase tracking-wider mb-2">Flexible</span>
-                  <h3 className="text-xl font-bold text-primary">🟢 Monthly Plan</h3>
+          {/* Monthly Plan Card */}
+          <div className="bg-white border-2 border-slate-200 rounded-3xl p-7 flex flex-col justify-between hover:border-slate-300 hover:shadow-xl transition-all relative">
+            <div className="space-y-6">
+              <div className="flex justify-between items-center">
+                <span className="text-[11px] font-extrabold bg-slate-100 text-slate-700 px-3 py-1 rounded-full uppercase tracking-wider">
+                  Flexible Monthly
+                </span>
+                <span className="text-xs font-semibold text-slate-400">Pay-as-you-go</span>
+              </div>
+
+              <div>
+                <h3 className="text-2xl font-black text-primary">Monthly Plan</h3>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  Ideal for startups and growing teams looking for flexibility with zero lock-in.
+                </p>
+              </div>
+
+              <div className="py-3 border-y border-slate-100">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-4xl font-black text-primary font-mono">₹1,199</span>
+                  <span className="text-slate-500 text-sm font-semibold">/ month</span>
                 </div>
+                <p className="text-[11px] text-slate-400 mt-1 font-medium">Billed monthly • Cancel anytime</p>
               </div>
-              <p className="text-sm text-slate-400">Perfect for small teams and startups just getting started.</p>
-              <div className="py-2">
-                <span className="text-4xl font-extrabold text-slate-800">₹1,999</span>
-                <span className="text-slate-400 text-xs"> / month</span>
-              </div>
-              
-              <div className="border-t border-slate-100 pt-4 space-y-2.5">
-                <p className="text-xs font-bold text-slate-600">Includes:</p>
-                <ul className="space-y-2 text-xs text-slate-500">
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Employee Profiles & Management</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Attendance Management & Calendar</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Leave Management Tracker</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Unlimited Payroll Processing</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Print/Save PDF Salary Slips</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Business Support (Email + Ticket)</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Free Software Updates</li>
+
+              <div className="space-y-3">
+                <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">What's Included:</p>
+                <ul className="space-y-2.5 text-xs text-slate-600">
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-secondary shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-slate-800">Up to 200 Employees:</strong> Zero per-head charges.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-secondary shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-slate-800">Complete HR Suite:</strong> Profiles, roles, banking.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-secondary shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-slate-800">Attendance & Shifts:</strong> Overtime & leave approvals.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-secondary shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-slate-800">PF & ESI Compliance:</strong> Automated calculations.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-secondary shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-slate-800">PDF Salary Slips:</strong> 1-Click download & print.</span>
+                  </li>
                 </ul>
               </div>
             </div>
-            <button 
-              onClick={() => openCheckout('Monthly Plan', 1999, 'month')}
-              className="mt-8 w-full border-2 border-primary text-primary hover:bg-primary/5 py-3 rounded-xl font-bold text-sm transition-all text-center"
-            >
-              Get Started
-            </button>
+
+            <div className="pt-6 mt-6 border-t border-slate-100">
+              <button 
+                onClick={() => openCheckout('Monthly Plan', 1199, 'month')}
+                className="w-full bg-primary hover:bg-primary/95 text-white py-3.5 rounded-xl font-bold text-sm transition-all shadow hover:shadow-primary/20 flex items-center justify-center gap-2"
+              >
+                <span>Get Monthly Plan</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
-          {/* Yearly Plan - MOST POPULAR */}
-          <div className="bg-gradient-to-b from-[#0a2540] to-primary text-white p-8 rounded-2xl flex flex-col justify-between relative scale-105 shadow-xl border-2 border-secondary">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-secondary text-white text-xs font-black px-4 py-1.5 rounded-full shadow-md uppercase tracking-wider flex items-center gap-1">
-              <Star className="h-3.5 w-3.5 fill-white text-white" />
-              <span>⭐ MOST POPULAR</span>
+          {/* Yearly Plan Card (Highlighted Best Value) */}
+          <div className="bg-gradient-to-b from-[#0a2540] to-primary text-white rounded-3xl p-7 md:p-8 flex flex-col justify-between shadow-2xl border-2 border-secondary relative">
+            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-secondary text-white text-[11px] font-black px-3.5 py-1 rounded-full shadow-lg uppercase tracking-wider flex items-center gap-1.5 z-10 whitespace-nowrap">
+              <Star className="h-3 w-3 fill-white text-white" />
+              <span>⭐ POPULAR • SAVE ~24%</span>
             </div>
-            
-            <div className="space-y-4 pt-2">
-              <div className="flex justify-between items-start">
-                <div>
-                  <span className="inline-block text-[10px] bg-secondary text-white font-extrabold px-2.5 py-0.5 rounded uppercase tracking-wider mb-2">🎉 Save ₹4,000</span>
-                  <h3 className="text-xl font-bold">🔵 Yearly Plan</h3>
+
+            <div className="space-y-6 pt-1">
+              <div className="flex justify-between items-center">
+                <span className="text-[11px] font-extrabold bg-secondary text-white px-3 py-1 rounded-full uppercase tracking-wider">
+                  Annual Subscription
+                </span>
+                <span className="text-xs font-bold text-emerald-400">Save ₹3,389/yr</span>
+              </div>
+
+              <div>
+                <h3 className="text-2xl font-black">Yearly Plan</h3>
+                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                  Best recurring value. Everything in Monthly plus free standard migration and priority WhatsApp support.
+                </p>
+              </div>
+
+              <div className="py-3 border-y border-white/15">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-4xl font-black text-white font-mono">₹10,999</span>
+                  <span className="text-slate-300 text-sm font-semibold">/ year</span>
+                </div>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-xs text-emerald-300 font-bold font-mono">Effective ₹916 / month</span>
+                  <span className="text-slate-400 text-xs">• Pay for 9 mo, get 12!</span>
                 </div>
               </div>
-              <p className="text-sm text-slate-300">Pay for 10 Months. Get 12 Months Access. Best value for growing businesses.</p>
-              <div className="py-2">
-                <span className="text-4xl font-extrabold">₹19,999</span>
-                <span className="text-slate-300 text-xs"> / year</span>
-              </div>
-              
-              <div className="border-t border-white/10 pt-4 space-y-2.5">
-                <p className="text-xs font-bold text-slate-200">Everything in Monthly, plus:</p>
-                <ul className="space-y-2 text-xs text-slate-300">
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Priority WhatsApp Support</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Free Company Setup & Onboarding</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Free Data Migration from Excel/ERP</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> All Future Feature Updates</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Priority Bug Fixes & Compliance updates</li>
+
+              <div className="space-y-3">
+                <p className="text-xs font-bold text-secondary uppercase tracking-wider">Everything in Monthly, plus:</p>
+                <ul className="space-y-2.5 text-xs text-slate-200">
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-secondary shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-white">FREE Standard Onboarding (Worth ₹4,999):</strong> Bulk migration.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-secondary shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-white">Priority WhatsApp Support:</strong> Fast response channel.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-secondary shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-white">Automated Statutory Updates:</strong> New PF/ESI rules.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-secondary shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-white">Custom Payslip Branding:</strong> Logo & authorization stamp.</span>
+                  </li>
                 </ul>
               </div>
             </div>
-            <button 
-              onClick={() => openCheckout('Yearly Plan', 19999, 'year')}
-              className="mt-8 w-full bg-secondary hover:brightness-110 py-3.5 rounded-xl font-bold text-sm transition-all text-center shadow"
-            >
-              Choose Yearly Plan
-            </button>
+
+            <div className="pt-6 mt-6 border-t border-white/10">
+              <button 
+                onClick={() => openCheckout('Yearly Plan', 10999, 'year')}
+                className="w-full bg-secondary hover:brightness-110 text-white py-3.5 rounded-xl font-bold text-sm transition-all text-center shadow-lg hover:shadow-secondary/25 flex items-center justify-center gap-2"
+              >
+                <span>Choose Yearly Plan</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
-          {/* Lifetime Plan */}
-          <div className="bg-white border border-slate-200 p-8 rounded-2xl flex flex-col justify-between hover:border-primary/40 transition-all shadow-sm">
-            <div className="space-y-4">
-              <div className="flex justify-between items-start">
-                <div>
-                  <span className="inline-block text-[10px] bg-orange-100 text-orange-700 font-extrabold px-2 py-0.5 rounded uppercase tracking-wider mb-2">Ownership</span>
-                  <h3 className="text-xl font-bold text-primary">🟠 Lifetime Business License</h3>
+          {/* Lifetime Founder Plan Card */}
+          <div className="bg-gradient-to-b from-amber-500/10 via-slate-900 to-slate-950 text-white rounded-3xl p-7 flex flex-col justify-between shadow-2xl border-2 border-amber-400 relative">
+            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-950 text-[11px] font-black px-3.5 py-1 rounded-full shadow-lg uppercase tracking-wider flex items-center gap-1.5 z-10 whitespace-nowrap">
+              <Sparkles className="h-3 w-3 fill-slate-950 text-slate-950" />
+              <span>🚀 FOUNDER PASS • PAY ONCE, OWN FOREVER</span>
+            </div>
+
+            <div className="space-y-6 pt-1">
+              <div className="flex justify-between items-center">
+                <span className="text-[11px] font-extrabold bg-amber-400/20 text-amber-300 border border-amber-400/40 px-3 py-1 rounded-full uppercase tracking-wider">
+                  One-Time License
+                </span>
+                <span className="text-xs font-bold text-amber-300">Limited: First 50 SMBs</span>
+              </div>
+
+              <div>
+                <h3 className="text-2xl font-black text-amber-300">Lifetime Pass</h3>
+                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                  For business owners who hate recurring bills. Pay once, use forever for up to 200 staff with zero renewal fees.
+                </p>
+              </div>
+
+              <div className="py-3 border-y border-white/15">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-4xl font-black text-white font-mono">₹24,999</span>
+                  <span className="text-amber-300 text-sm font-semibold">one-time</span>
+                </div>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-xs text-emerald-400 font-bold">Never Pay Monthly Again</span>
+                  <span className="text-slate-400 text-xs">• Break-even in 2.2 yrs</span>
                 </div>
               </div>
-              <p className="text-sm text-slate-400">Own the software forever. Perfect for established enterprises requiring on-site or complete source control.</p>
-              <div className="py-2">
-                <span className="text-4xl font-extrabold text-slate-800">₹29,999</span>
-                <span className="text-slate-400 text-xs"> / One-time</span>
-              </div>
-              
-              <div className="border-t border-slate-100 pt-4 space-y-2.5">
-                <p className="text-xs font-bold text-slate-600">Includes:</p>
-                <ul className="space-y-2 text-xs text-slate-500">
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Lifetime Usage License</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Unlimited Employees</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> Complete Database & Source Setup</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> 6 Months Premium Dedicated Support</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-secondary shrink-0" /> 1 Year Feature Updates</li>
-                  <li className="flex items-center gap-2 text-slate-400"><Check className="h-4 w-4 text-slate-300 shrink-0" /> Optional Annual AMC (₹5,999/yr)</li>
+
+              <div className="space-y-3">
+                <p className="text-xs font-bold text-amber-400 uppercase tracking-wider">VIP Founder Inclusions:</p>
+                <ul className="space-y-2.5 text-xs text-slate-200">
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-amber-400 shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-white">Lifetime Access (Up to 200 Staff):</strong> Zero recurring subscription fees.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-amber-400 shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-white">FREE Premium Setup (Worth ₹7,999):</strong> Full historical data migration & team training.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-amber-400 shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-white">Direct VIP Support:</strong> WhatsApp 1-on-1 priority hotline with lead architects.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-amber-400 shrink-0 stroke-[3] mt-0.5" />
+                    <span><strong className="text-white">Lifetime Cloud & Statutory Updates:</strong> All future Indian tax/PF/ESI amendments included free.</span>
+                  </li>
                 </ul>
               </div>
             </div>
-            <button 
-              onClick={() => openCheckout('Lifetime Business License', 29999, 'one-time')}
-              className="mt-8 w-full border-2 border-primary text-primary hover:bg-primary/5 py-3 rounded-xl font-bold text-sm transition-all text-center"
-            >
-              Buy Lifetime
-            </button>
+
+            <div className="pt-6 mt-6 border-t border-white/10">
+              <button 
+                onClick={() => openCheckout('Lifetime Founder License', 24999, 'one-time')}
+                className="w-full bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 py-3.5 rounded-xl font-black text-sm transition-all text-center shadow-lg flex items-center justify-center gap-2"
+              >
+                <span>Get Lifetime Founder Pass</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
         </div>
@@ -574,31 +732,37 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
       {/* Setup & Onboarding Charges */}
       <section className="py-12 bg-slate-50 border-y border-slate-200/50">
         <div className="max-w-4xl mx-auto px-6">
-          <h3 className="text-center font-bold text-primary mb-6 text-lg">🛠️ Optional Onboarding & Setup Services</h3>
+          <h3 className="text-center font-bold text-primary mb-6 text-lg">🛠️ Onboarding & Migration Services Comparison</h3>
           <div className="overflow-hidden border border-slate-200 rounded-xl bg-white shadow-sm text-sm">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                  <th className="p-4 font-bold">Plan</th>
-                  <th className="p-4 font-bold text-center">One-Time Charge</th>
-                  <th className="p-4 font-bold">Includes</th>
+                  <th className="p-4 font-bold">Service Package</th>
+                  <th className="p-4 font-bold text-center">Standard Charge</th>
+                  <th className="p-4 font-bold">Included Status Across Plans</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-600">
                 <tr>
-                  <td className="p-4 font-semibold text-primary">Basic Setup</td>
-                  <td className="p-4 text-center font-bold font-mono">₹2,999</td>
-                  <td className="p-4">Company Setup, Employee directory imports, custom payroll rules configuration.</td>
+                  <td className="p-4 font-semibold text-primary">Self Setup (DIY)</td>
+                  <td className="p-4 text-center font-bold font-mono text-emerald-600">FREE</td>
+                  <td className="p-4">Excel templates, documentation guides, and video tutorials. Included for all plans.</td>
                 </tr>
                 <tr className="bg-slate-50/50">
                   <td className="p-4 font-semibold text-primary">Standard Setup</td>
-                  <td className="p-4 text-center font-bold font-mono text-secondary">₹4,999</td>
-                  <td className="p-4">Excel/ERP bulk data import, custom designation hierarchies, configuration checks. <span className="text-xs bg-secondary/15 text-secondary px-1.5 py-0.5 rounded font-bold">FREE on Yearly Plan</span></td>
+                  <td className="p-4 text-center font-bold font-mono">₹4,999</td>
+                  <td className="p-4">
+                    Bulk Excel import, designation hierarchy, payroll logic audit. 
+                    <span className="ml-1 text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">FREE on Yearly & Lifetime</span>
+                  </td>
                 </tr>
                 <tr>
-                  <td className="p-4 font-semibold text-primary">Premium Setup</td>
+                  <td className="p-4 font-semibold text-primary">Premium White-Glove Setup</td>
                   <td className="p-4 text-center font-bold font-mono">₹7,999</td>
-                  <td className="p-4">Tailored customization integrations, detailed training for HR staff & complete historical data migration.</td>
+                  <td className="p-4">
+                    Historical payroll ledger migration, live 1-on-1 HR training, dedicated onboarding manager. 
+                    <span className="ml-1 text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">100% FREE on Lifetime Founder Pass (Save ₹7,999)</span>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -608,85 +772,93 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
 
       {/* Feature Comparison Table */}
       <section className="py-20 bg-white">
-        <div className="max-w-4xl mx-auto px-6">
-          <h2 className="text-xl md:text-2xl font-extrabold text-primary text-center mb-10">Compare Plans & Specifications</h2>
+        <div className="max-w-5xl mx-auto px-6">
+          <h2 className="text-xl md:text-2xl font-extrabold text-primary text-center mb-10">Compare Management Options</h2>
           
           <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white shadow-sm">
             <table className="w-full text-left border-collapse text-xs md:text-sm">
               <thead>
                 <tr className="bg-primary text-white">
                   <th className="p-4 font-semibold">Features</th>
-                  <th className="p-4 font-semibold text-center">Monthly</th>
-                  <th className="p-4 font-semibold text-center">Yearly ⭐</th>
-                  <th className="p-4 font-semibold text-center">Lifetime</th>
+                  <th className="p-4 font-semibold text-center">Manual (Excel)</th>
+                  <th className="p-4 font-semibold text-center">Traditional SaaS</th>
+                  <th className="p-4 font-semibold text-center">Monthly (₹1,199/mo)</th>
+                  <th className="p-4 font-semibold text-center text-secondary font-bold bg-slate-900">Yearly (₹10,999/yr ⭐)</th>
+                  <th className="p-4 font-semibold text-center text-amber-300 font-black bg-slate-950">Lifetime (₹24,999 🚀)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-600">
                 <tr>
-                  <td className="p-4 font-semibold text-slate-800">Employee Management</td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
+                  <td className="p-4 font-semibold text-slate-800">Employee Limit (2–200 staff)</td>
+                  <td className="p-4 text-center text-slate-400">Manual Entry</td>
+                  <td className="p-4 text-center text-emerald-600 font-medium">Automatic</td>
+                  <td className="p-4 text-center text-emerald-600 font-medium">Automatic</td>
+                  <td className="p-4 text-center text-secondary font-bold bg-secondary/5">Automatic</td>
+                  <td className="p-4 text-center text-amber-600 font-bold bg-amber-50/50">Automatic (Lifetime)</td>
                 </tr>
                 <tr className="bg-slate-50/30">
-                  <td className="p-4 font-semibold text-slate-800">Attendance Calendar</td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
+                  <td className="p-4 font-semibold text-slate-800">Attendance & Shifts Calendar</td>
+                  <td className="p-4 text-center text-slate-400">Hard to Track</td>
+                  <td className="p-4 text-center text-emerald-600 font-medium">Included</td>
+                  <td className="p-4 text-center text-emerald-600 font-medium">Included</td>
+                  <td className="p-4 text-center text-secondary font-bold bg-secondary/5">Included</td>
+                  <td className="p-4 text-center text-amber-600 font-bold bg-amber-50/50">Included</td>
                 </tr>
                 <tr>
-                  <td className="p-4 font-semibold text-slate-800">Leave Workflows</td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
+                  <td className="p-4 font-semibold text-slate-800">Leave Workflows & Approvals</td>
+                  <td className="p-4 text-center text-slate-400">WhatsApp / Paper</td>
+                  <td className="p-4 text-center text-emerald-600 font-medium">Included</td>
+                  <td className="p-4 text-center text-emerald-600 font-medium">Included</td>
+                  <td className="p-4 text-center text-secondary font-bold bg-secondary/5">Included</td>
+                  <td className="p-4 text-center text-amber-600 font-bold bg-amber-50/50">Included</td>
                 </tr>
                 <tr className="bg-slate-50/30">
                   <td className="p-4 font-semibold text-slate-800">Statutory PF & ESI Calculations</td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
+                  <td className="p-4 text-center text-slate-400">Error Prone</td>
+                  <td className="p-4 text-center text-emerald-600 font-medium">Included</td>
+                  <td className="p-4 text-center text-emerald-600 font-medium">Included</td>
+                  <td className="p-4 text-center text-secondary font-bold bg-secondary/5">Included</td>
+                  <td className="p-4 text-center text-amber-600 font-bold bg-amber-50/50">Included</td>
                 </tr>
                 <tr>
                   <td className="p-4 font-semibold text-slate-800">Professional PDF Salary Slips</td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
+                  <td className="p-4 text-center text-slate-400">Word Templates</td>
+                  <td className="p-4 text-center text-emerald-600 font-medium">Generates</td>
+                  <td className="p-4 text-center text-emerald-600 font-medium">1-Click PDF</td>
+                  <td className="p-4 text-center text-secondary font-bold bg-secondary/5">1-Click PDF</td>
+                  <td className="p-4 text-center text-amber-600 font-bold bg-amber-50/50">1-Click PDF</td>
                 </tr>
                 <tr className="bg-slate-50/30">
-                  <td className="p-4 font-semibold text-slate-800">Smart Payroll Reports</td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
+                  <td className="p-4 font-semibold text-slate-800">Recurring SaaS Charges</td>
+                  <td className="p-4 text-center text-emerald-600 font-medium">None (Time Loss)</td>
+                  <td className="p-4 text-center text-rose-500 font-medium">❌ Grows with hiring</td>
+                  <td className="p-4 text-center text-slate-600 font-medium">₹1,199/month</td>
+                  <td className="p-4 text-center text-secondary font-bold bg-secondary/5">₹10,999/year</td>
+                  <td className="p-4 text-center text-emerald-600 font-black bg-amber-50/50">✅ ZERO (Pay Once)</td>
                 </tr>
                 <tr>
-                  <td className="p-4 font-semibold text-slate-800">Unlimited Employees Included</td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
+                  <td className="p-4 font-semibold text-slate-800">Support Channel</td>
+                  <td className="p-4 text-center text-slate-400">None</td>
+                  <td className="p-4 text-center text-slate-500 font-medium">Ticket / Email</td>
+                  <td className="p-4 text-center text-slate-600 font-medium">Email / Ticket</td>
+                  <td className="p-4 text-center text-secondary font-bold bg-secondary/5">WhatsApp Priority</td>
+                  <td className="p-4 text-center text-amber-600 font-bold bg-amber-50/50">VIP WhatsApp 1-on-1</td>
                 </tr>
                 <tr className="bg-slate-50/30">
-                  <td className="p-4 font-semibold text-slate-800">Support Desk</td>
-                  <td className="p-4 text-center text-slate-500 font-medium">Email / Ticket</td>
-                  <td className="p-4 text-center font-semibold text-primary">WhatsApp Priority</td>
-                  <td className="p-4 text-center text-slate-500 font-medium">6M Dedicated Support</td>
+                  <td className="p-4 font-semibold text-slate-800">Free Onboarding Migration</td>
+                  <td className="p-4 text-center text-slate-400">Self Done</td>
+                  <td className="p-4 text-center text-slate-500">Paid Addon</td>
+                  <td className="p-4 text-center text-slate-400">Optional Addon</td>
+                  <td className="p-4 text-center text-secondary font-bold bg-secondary/5">✅ Standard (Free)</td>
+                  <td className="p-4 text-center text-amber-600 font-black bg-amber-50/50">✅ Premium (Free)</td>
                 </tr>
                 <tr>
-                  <td className="p-4 font-semibold text-slate-800">Free Data Migration</td>
-                  <td className="p-4 text-center"><X className="h-5 w-5 text-slate-300 mx-auto" /></td>
-                  <td className="p-4 text-center font-semibold text-secondary">Yes (Standard)</td>
-                  <td className="p-4 text-center font-semibold text-secondary">Yes (Premium)</td>
-                </tr>
-                <tr className="bg-slate-50/30">
-                  <td className="p-4 font-semibold text-slate-800">Future Feature Updates</td>
-                  <td className="p-4 text-center text-slate-500">Standard Updates</td>
-                  <td className="p-4 text-center font-semibold text-secondary">Lifetime Free</td>
-                  <td className="p-4 text-center text-slate-500">1 Year Included</td>
-                </tr>
-                <tr>
-                  <td className="p-4 font-semibold text-slate-800">Lifetime Usage License</td>
-                  <td className="p-4 text-center"><X className="h-5 w-5 text-slate-300 mx-auto" /></td>
-                  <td className="p-4 text-center"><X className="h-5 w-5 text-slate-300 mx-auto" /></td>
-                  <td className="p-4 text-center"><Check className="h-5 w-5 text-secondary mx-auto" /></td>
+                  <td className="p-4 font-semibold text-slate-800">Pricing Predictability</td>
+                  <td className="p-4 text-center text-slate-400">High Time Waste</td>
+                  <td className="p-4 text-center text-rose-500 font-medium">❌ Grows with hiring</td>
+                  <td className="p-4 text-center text-emerald-600 font-medium">✅ Fixed ₹1,199/mo</td>
+                  <td className="p-4 text-center text-secondary font-bold bg-secondary/5">✅ Fixed ₹10,999/yr</td>
+                  <td className="p-4 text-center text-amber-600 font-black bg-amber-50/50">👑 1-Time ₹24,999 Forever</td>
                 </tr>
               </tbody>
             </table>
@@ -704,11 +876,31 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
             
             <details className="group bg-white p-5 rounded-xl cursor-pointer border border-slate-200/60 shadow-sm" open>
               <summary className="flex justify-between items-center font-bold text-slate-800 list-none text-sm md:text-base">
+                <span>How does SalarySarthi pricing work?</span>
+                <ChevronDown className="h-5 w-5 text-slate-400 transition-transform group-open:rotate-180" />
+              </summary>
+              <p className="mt-3 text-sm text-slate-500 leading-relaxed pl-1">
+                We believe in simple, transparent flat-rate pricing with zero per-employee surcharges for teams with 2 to 200 staff. You can choose our flexible <strong>Monthly Plan at ₹1,199/month</strong>, our <strong>Yearly Plan at ₹10,999/year</strong> (effective ₹916/month, save ~24% with free standard onboarding), or our <strong>Lifetime Founder Pass at ₹24,999 one-time</strong> with zero renewal fees and free VIP white-glove setup.
+              </p>
+            </details>
+
+            <details className="group bg-white p-5 rounded-xl cursor-pointer border border-slate-200/60 shadow-sm">
+              <summary className="flex justify-between items-center font-bold text-slate-800 list-none text-sm md:text-base">
+                <span>What is included in the Lifetime Founder Pass (₹24,999)?</span>
+                <ChevronDown className="h-5 w-5 text-slate-400 transition-transform group-open:rotate-180" />
+              </summary>
+              <p className="mt-3 text-sm text-slate-500 leading-relaxed pl-1">
+                The Lifetime Founder Pass is a one-time investment for up to 200 employees with lifetime software access, free future statutory updates (PF, ESI, TDS amendments), 100% free VIP white-glove onboarding migration (worth ₹7,999), and direct priority WhatsApp support with no recurring subscription fees ever.
+              </p>
+            </details>
+
+            <details className="group bg-white p-5 rounded-xl cursor-pointer border border-slate-200/60 shadow-sm">
+              <summary className="flex justify-between items-center font-bold text-slate-800 list-none text-sm md:text-base">
                 <span>Is SalarySarthi suitable for small businesses?</span>
                 <ChevronDown className="h-5 w-5 text-slate-400 transition-transform group-open:rotate-180" />
               </summary>
               <p className="mt-3 text-sm text-slate-500 leading-relaxed pl-1">
-                Yes! It is specifically engineered for Indian SMBs with 2 to 500 employees. We have stripped away the massive overhead, complex workflows, and bloated pricing structures of giant ERP packages to provide exactly what you need.
+                Yes! It is specifically engineered for Indian SMBs with 2 to 200 employees. We have stripped away the massive overhead, complex workflows, and bloated pricing structures of giant ERP packages to provide exactly what you need.
               </p>
             </details>
 
@@ -748,7 +940,7 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
                 <ChevronDown className="h-5 w-5 text-slate-400 transition-transform group-open:rotate-180" />
               </summary>
               <p className="mt-3 text-sm text-slate-500 leading-relaxed pl-1">
-                Definitely! We provide a clean, structured Excel bulk import template. If you purchase our Yearly or Lifetime package, our onboarding team handles the migration of all your historical payroll logs for you—absolutely free of charge.
+                Definitely! We provide a clean, structured Excel bulk import template. When you choose our <strong>Yearly Plan (₹10,999/yr)</strong>, our onboarding team handles the migration of all your historical employee logs for you—absolutely free of charge.
               </p>
             </details>
 
@@ -921,7 +1113,6 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
                         <option value="2-20">2–20 employees</option>
                         <option value="21-50">21–50 employees</option>
                         <option value="51-200">51–200 employees</option>
-                        <option value="201-500">201–500 employees</option>
                       </select>
                     </div>
                   </div>
@@ -1019,7 +1210,7 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
                     <div className="pt-1 space-y-1.5">
                       <p className="font-bold text-slate-800">Choose Onboarding Setup Service:</p>
                       <div className="space-y-1.5">
-                        <label className="flex items-center gap-2 p-2 bg-white rounded border border-slate-200 cursor-pointer text-[11px]">
+                        <label className={`flex items-center gap-2 p-2 rounded border cursor-pointer text-[11px] ${addOnSetup === 'none' ? 'bg-slate-100 border-slate-300' : 'bg-white border-slate-200'}`}>
                           <input 
                             type="radio" 
                             name="addon" 
@@ -1028,24 +1219,11 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
                             className="text-secondary focus:ring-0" 
                           />
                           <div className="flex-grow flex justify-between">
-                            <span>No Setup (Do it myself - Free updates)</span>
-                            <span className="font-bold font-mono">₹0</span>
+                            <span className="font-semibold">Self Setup (DIY with Excel templates & docs)</span>
+                            <span className="font-bold text-slate-600 font-mono">₹0</span>
                           </div>
                         </label>
-                        <label className="flex items-center gap-2 p-2 bg-white rounded border border-slate-200 cursor-pointer text-[11px]">
-                          <input 
-                            type="radio" 
-                            name="addon" 
-                            checked={addOnSetup === 'basic'} 
-                            onChange={() => setAddOnSetup('basic')} 
-                            className="text-secondary focus:ring-0" 
-                          />
-                          <div className="flex-grow flex justify-between">
-                            <span>Basic Onboarding Support (Verify custom rules)</span>
-                            <span className="font-bold font-mono">₹2,999</span>
-                          </div>
-                        </label>
-                        <label className={`flex items-center gap-2 p-2 rounded border cursor-pointer text-[11px] ${selectedPlan.name === 'Yearly Plan' ? 'bg-emerald-50 border-secondary/30' : 'bg-white border-slate-200'}`}>
+                        <label className={`flex items-center gap-2 p-2 rounded border cursor-pointer text-[11px] ${addOnSetup === 'standard' ? 'bg-emerald-50/70 border-emerald-300' : 'bg-white border-slate-200'}`}>
                           <input 
                             type="radio" 
                             name="addon" 
@@ -1053,14 +1231,14 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
                             onChange={() => setAddOnSetup('standard')} 
                             className="text-secondary focus:ring-0" 
                           />
-                          <div className="flex-grow flex justify-between">
-                            <span className="font-semibold">Standard Setup (Import employees + config check)</span>
-                            <span className="font-bold font-mono">
-                              {selectedPlan.name === 'Yearly Plan' ? 'FREE (Saved ₹4,999)' : '₹4,999'}
+                          <div className="flex-grow flex justify-between items-center">
+                            <span className="font-semibold">Standard Setup (Assisted Excel import + system test)</span>
+                            <span className="font-bold text-emerald-600 font-mono">
+                              {selectedPlan.name === 'Yearly Plan' ? 'FREE (Included)' : '+₹4,999'}
                             </span>
                           </div>
                         </label>
-                        <label className={`flex items-center gap-2 p-2 rounded border cursor-pointer text-[11px] ${selectedPlan.name === 'Lifetime Business License' ? 'bg-orange-50 border-orange-200' : 'bg-white border-slate-200'}`}>
+                        <label className={`flex items-center gap-2 p-2 rounded border cursor-pointer text-[11px] ${addOnSetup === 'premium' ? 'bg-amber-50 border-amber-300' : 'bg-white border-slate-200'}`}>
                           <input 
                             type="radio" 
                             name="addon" 
@@ -1068,10 +1246,10 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
                             onChange={() => setAddOnSetup('premium')} 
                             className="text-secondary focus:ring-0" 
                           />
-                          <div className="flex-grow flex justify-between">
-                            <span className="font-semibold">Premium Setup (Historical data + staff training)</span>
-                            <span className="font-bold font-mono">
-                              {selectedPlan.name === 'Lifetime Business License' ? 'FREE (Saved ₹7,999)' : '₹7,999'}
+                          <div className="flex-grow flex justify-between items-center">
+                            <span className="font-semibold">Premium Setup (Historical data + live staff training)</span>
+                            <span className="font-bold text-secondary font-mono">
+                              {selectedPlan.name === 'Yearly Plan' ? '+₹3,999 (Saved ₹4k)' : '+₹7,999'}
                             </span>
                           </div>
                         </label>
@@ -1080,13 +1258,8 @@ export default function LandingPage({ onStartDemo }: LandingPageProps) {
 
                     <div className="flex justify-between items-center text-sm font-bold text-slate-900 border-t border-slate-200 pt-2 text-right">
                       <span>Total Invoice Amount:</span>
-                      <span className="text-secondary font-mono text-base">
-                        ₹{(
-                          selectedPlan.price + 
-                          ((addOnSetup === 'basic') ? 2999 : 
-                           (addOnSetup === 'standard' && selectedPlan.name !== 'Yearly Plan') ? 4999 : 
-                           (addOnSetup === 'premium' && selectedPlan.name !== 'Lifetime Business License') ? 7999 : 0)
-                        ).toLocaleString('en-IN')}
+                      <span className="text-secondary font-mono text-base font-extrabold">
+                        ₹{(selectedPlan.price + getAddOnPrice()).toLocaleString('en-IN')}
                       </span>
                     </div>
                   </div>
